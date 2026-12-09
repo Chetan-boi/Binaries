@@ -15,5 +15,4 @@ inline constexpr const char *BRIGHT_RED = "\033[91m";
 inline constexpr const char *BRIGHT_GREEN = "\033[92m";
 inline constexpr const char *BRIGHT_YELLOW = "\033[93m";
 inline constexpr const char *BRIGHT_CYAN = "\033[96m";
-} 
-
+} // namespace Color

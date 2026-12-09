@@ -1,25 +1,16 @@
 #include "colors.hpp"
+#include "contents.hpp"
+#include "utils.hpp"
 
 #include <filesystem>
-#include <fstream>
 #include <iostream>
 #include <string>
-// #include <vector>
 
 namespace fs = std::filesystem;
 
-void printHelp();
-
-void printVersion() {
-  std::cout << Color::BOLD << Color::BRIGHT_CYAN << "Cnew" << Color::RESET
-            << " version " << Color::BRIGHT_GREEN << "1.0.0" << Color::RESET
-            << "\n";
-}
-
 int main(int argc, char *argv[]) {
   if (argc < 2) {
-    std::cerr << Color::BOLD << Color::BRIGHT_RED
-              << "[!] Error: " << Color::RESET << "Missing project name.\n\n";
+    fail("Missing project name.");
     printHelp();
     return 1;
   }
@@ -30,147 +21,51 @@ int main(int argc, char *argv[]) {
     printHelp();
     return 0;
   }
-
   if (firstArg == "--version" || firstArg == "-v") {
     printVersion();
     return 0;
   }
-
-  if (firstArg.rfind("-", 0) == 0) {
-    std::cerr << Color::BOLD << Color::BRIGHT_RED
-              << "[!] Error: " << Color::RESET << "Unknown option '" << firstArg
-              << "'. Use --help for usage.\n";
-    return 1;
+  if (firstArg.starts_with("-")) {
+    return fail("Unknown option '" + firstArg + "'. Use --help for usage.");
   }
 
-  std::string projectName = firstArg;
-  std::error_code ec;
+  const std::string &name = firstArg;
+  fs::path root = name;
+  std::string error;
+
+  if (fs::exists(root)) {
+    return fail(
+        "'" + name +
+        "' already exists. Choose a different name or remove it first.");
+  }
 
   std::cout << Color::BOLD << Color::BRIGHT_CYAN
             << "[*] Initializing new C++ project: " << Color::BRIGHT_GREEN
-            << "'" << projectName << "'" << Color::RESET << "\n\n";
+            << "'" << name << "'" << Color::RESET << "\n\n";
 
-  // 1. Create directories
-  std::cout << Color::BOLD << Color::BLUE << "[+] " << Color::RESET
-            << "Creating directory structure...\n";
-
-  fs::path projectPath = projectName;
-  fs::path srcPath = projectPath / "src";
-  fs::path includePath = projectPath / "include";
-  fs::path cmakeQueryPath =
-      projectPath / "build" / ".cmake" / "api" / "v1" / "query";
-
-  fs::create_directories(srcPath, ec);
-  if (ec) {
-    std::cerr << Color::BOLD << Color::BRIGHT_RED
-              << "[!] Error creating directory '" << srcPath.string()
-              << "': " << Color::RESET << ec.message() << "\n";
-    return 1;
+  printStep("Creating directory structure...");
+  for (const char *dir : {"src", "include"}) {
+    if (!makeDirectory(root / dir, error))
+      return fail(error);
   }
 
-  fs::create_directories(includePath, ec);
-  if (ec) {
-    std::cerr << Color::BOLD << Color::BRIGHT_RED
-              << "[!] Error creating directory '" << includePath.string()
-              << "': " << Color::RESET << ec.message() << "\n";
-    return 1;
-  }
+  printStep("Generating CMakeLists.txt...");
+  if (!writeFile(root / "CMakeLists.txt",
+                 replaceAll(cmakeTemplate, "@NAME@", name), error))
+    return fail(error);
 
-  // 2. Create CMakeLists.txt
-  std::cout << Color::BOLD << Color::BLUE << "[+] " << Color::RESET
-            << "Generating CMakeLists.txt...\n";
-  fs::path cmakeListsPath = projectPath / "CMakeLists.txt";
-  std::ofstream cmakeFile(cmakeListsPath);
-  if (!cmakeFile) {
-    std::cerr << Color::BOLD << Color::BRIGHT_RED
-              << "[!] Error: Failed to create " << cmakeListsPath.string()
-              << Color::RESET << "\n";
-    return 1;
-  }
-  cmakeFile << "cmake_minimum_required(VERSION 3.10)\n"
-            << "project(" << projectName << " LANGUAGES CXX)\n\n"
-            << "set(CMAKE_CXX_STANDARD 20)\n"
-            << "set(CMAKE_CXX_STANDARD_REQUIRED ON)\n\n"
-            << "set(CMAKE_EXPORT_COMPILE_COMMANDS ON)\n"
-            << "add_executable(" << projectName << " src/main.cpp)\n"
-            << "target_include_directories(" << projectName
-            << " PRIVATE include)\n";
-  cmakeFile.close();
+  printStep("Setting up CMake File API query...");
+  fs::path queryDir = root / "build" / ".cmake" / "api" / "v1" / "query";
+  if (!makeDirectory(queryDir, error) ||
+      !writeFile(queryDir / "codemodel-v2", "", error))
+    return fail(error);
 
-  // 3. Setup CMake File API query
-  std::cout << Color::BOLD << Color::BLUE << "[+] " << Color::RESET
-            << "Setting up CMake File API query...\n";
-  fs::create_directories(cmakeQueryPath, ec);
-  if (ec) {
-    std::cerr << Color::BOLD << Color::BRIGHT_RED
-              << "[!] Error creating directory '" << cmakeQueryPath.string()
-              << "': " << Color::RESET << ec.message() << "\n";
-    return 1;
-  }
-
-  fs::path codeModelPath = cmakeQueryPath / "codemodel-v2";
-  std::ofstream codeModelFile(codeModelPath);
-  if (!codeModelFile) {
-    std::cerr << Color::BOLD << Color::BRIGHT_RED
-              << "[!] Error: Failed to create " << codeModelPath.string()
-              << Color::RESET << "\n";
-    return 1;
-  }
-  codeModelFile.close();
-
-  // 4. Generate starter main.cpp
-  std::cout << Color::BOLD << Color::BLUE << "[+] " << Color::RESET
-            << "Generating starter source file...\n";
-  fs::path mainFilePath = srcPath / "main.cpp";
-  std::ofstream mainFile(mainFilePath);
-  if (!mainFile) {
-    std::cerr << Color::BOLD << Color::BRIGHT_RED
-              << "[!] Error: Failed to create " << mainFilePath.string()
-              << Color::RESET << "\n";
-    return 1;
-  }
-  mainFile << "#include <iostream>\n\n"
-           << "int main() {\n"
-           << "    std::cout << \"Hello World!\" << std::endl;\n"
-           << "    return 0;\n"
-           << "}\n";
-  mainFile.close();
+  printStep("Generating starter source file...");
+  if (!writeFile(root / "src" / "main.cpp", mainTemplate, error))
+    return fail(error);
 
   std::cout << "\n"
-            << Color::BOLD << Color::BRIGHT_GREEN << "[✓] Project '"
-            << projectName << "' created successfully!" << Color::RESET << "\n";
-
+            << Color::BOLD << Color::BRIGHT_GREEN << "[✓] Project '" << name
+            << "' created successfully!" << Color::RESET << "\n";
   return 0;
-}
-
-void printHelp() {
-  std::cout << Color::BOLD << Color::BRIGHT_CYAN << "Cnew" << Color::RESET
-            << " - " << Color::DIM << "Modern C++ Project Generator"
-            << Color::RESET << "\n\n"
-            << Color::BOLD << Color::BRIGHT_YELLOW << "Usage:" << Color::RESET
-            << "\n"
-            << "  " << Color::CYAN << "Cnew" << Color::RESET << " "
-            << Color::GREEN << "<projectName>" << Color::RESET << "\n"
-            << "  " << Color::CYAN << "Cnew" << Color::RESET << " "
-            << Color::WHITE << "--help" << Color::RESET << " | " << Color::WHITE
-            << "-h" << Color::RESET << "\n"
-            << "  " << Color::CYAN << "Cnew" << Color::RESET << " "
-            << Color::WHITE << "--version" << Color::RESET << " | "
-            << Color::WHITE << "-v" << Color::RESET << "\n\n"
-            << Color::BOLD << Color::BRIGHT_YELLOW
-            << "Description:" << Color::RESET << "\n"
-            << "  Scaffolds a modern C++20 project with a standard directory "
-               "structure,\n"
-            << "  pre-configured CMakeLists.txt, and CMake File API query "
-               "support.\n\n"
-            << Color::BOLD << Color::BRIGHT_YELLOW << "Options:" << Color::RESET
-            << "\n"
-            << "  " << Color::BRIGHT_CYAN << "-h, --help" << Color::RESET
-            << "       Display this help message\n"
-            << "  " << Color::BRIGHT_CYAN << "-v, --version" << Color::RESET
-            << "    Display version information\n\n"
-            << Color::BOLD << Color::BRIGHT_YELLOW << "Example:" << Color::RESET
-            << "\n"
-            << "  " << Color::CYAN << "Cnew " << Color::GREEN << "MyAwesomeApp"
-            << Color::RESET << "\n";
 }
