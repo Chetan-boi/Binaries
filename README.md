@@ -1,36 +1,41 @@
-# binaries
+# Binaries
+Small CLI utilities I made to help with my CMake/C++ workflow. Inspired by Rust's Cargo.
 
-A personal collection of minimal developer tools, scaffolding utilities, and scratch-built implementations of standard Unix core utilities in C++ and Rust.
-
-## Tools & Utilities
-
-### Scaffolding
-* **`cnew`** — A minimal project scaffolder that sets up a standard modern C++ directory layout (`src/`, `include/`), a ready-to-build `CMakeLists.txt`
-
----
-
-## Roadmap: Coreutils from Scratch
-
-Step-by-step re-implementations of POSIX/Unix utilities to explore low-level systems programming, syscalls, and I/O mechanics:
-
-- [ ] **`my-cat`** — Basic file reading, standard input concatenation, and unbuffered I/O.
-- [ ] **`my-wc`** — Byte, word, and newline counting.
-- [ ] **`my-head` / `my-tail`** — Buffer traversal and ring-buffer tracking for stream ends.
-- [ ] **`my-ls`** — Directory traversal via filesystem APIs, file metadata parsing, and column formatting.
-- [ ] **`my-grep`** — Pattern matching, stream scanning, and basic regex parsing.
-
----
-
-## Building & Installation
-
-### Prerequisites
-* A C++20-compliant compiler (`clang++` or `g++`)
-* CMake 3.10+
-* Rust toolchain (`cargo`, `rustc`)
-
-### Install to Path
-Compile any binary and link it to your local binary path:
+## cnew
+Lets you initialise a new CMake/C++ project. It creates a `CMakeLists.txt`, an `include/` folder and a `src/` folder with `main.cpp` and a simple hello world program in it. Super helpful to skip cmake boilerplate.
 
 ```bash
-# Example: Build cnew
-clang++ -std=c++20 cnew/src/main.cpp -o ~/.local/bin/cnew
+cnew myproject
+cd myproject
+crun
+```
+
+![cnew creating a project](Screenshots/Cnew.png)
+
+## crun
+Lets you run your code if it's run from a folder where `CMakeLists.txt` exists. It runs `cmake -B build` and `cmake --build build`, and then runs the executable.
+
+```bash
+crun              # build and run
+crun -q           # don't show the cmake output
+crun -f           # remove the build/ folder first
+crun release      # or debug
+crun -- hello     # pass "hello" to your program
+crun clean        # just delete build/
+```
+
+![crun building and running a project](Screenshots/Crun.png)
+
+## Installation (MacOS)
+
+```bash
+curl -L https://github.com/Chetan-boi/Binaries/releases/latest/download/binaries-macos.tar.gz | tar xz
+./cnew myproject && cd myproject
+./crun
+```
+
+
+# How it works
+
+## cnew
+
